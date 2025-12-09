@@ -1,0 +1,8 @@
+fastapi==0.95.2
+uvicorn[standard]==0.22.0
+SQLAlchemy==1.4.51
+alembic==1.11.1
+pydantic==1.10.12
+yfinance==0.2.20
+requests==2.31.0
+python-multipart==0.0.6
