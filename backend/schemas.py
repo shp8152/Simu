@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, List
 
 
 class QuoteResponse(BaseModel):
@@ -12,6 +12,8 @@ class TradeRequest(BaseModel):
     symbol: str
     side: str  # 'buy' or 'sell'
     quantity: float = Field(..., gt=0)
+    client_price: Optional[float] = None
+    client_timestamp: Optional[str] = None
 
 
 class FundsRequest(BaseModel):
@@ -28,7 +30,7 @@ class HoldingOut(BaseModel):
 class PortfolioOut(BaseModel):
     user_id: str
     cash: float
-    holdings: list[HoldingOut]
+    holdings: List[HoldingOut]
 
 
 class TradeLogOut(BaseModel):

@@ -1,27 +1,30 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte'
+	import { onMount, onDestroy } from 'svelte';
 
-	let user_id = 'demo_user'
-	let symbol = 'AAPL'
-	let price: number | null = null
-	let qty = 1
-	let cashToAdd = 1000
-	let portfolio: any = { user_id: '', cash: 0, holdings: [] }
-	let history: any[] = []
-	let quoteTimer: any
+	let user_id = 'demo_user';
+	let symbol = 'AAPL';
+	let price: number | null = null;
+	let qty = 1;
+	let cashToAdd = 1000;
+	let portfolio: any = { user_id: '', cash: 0, holdings: [] };
+	let history: any[] = [];
+	let quoteTimer: any;
 
-	const API_ROOT = 'http://localhost:8000'
+	const API_ROOT = '';
+
+	let es: EventSource | null = null;
+	let subscribedSymbol = '';
 
 	async function fetchQuote() {
 		try {
-			const res = await fetch(`${API_ROOT}/quote?symbol=${encodeURIComponent(symbol)}`)
-			if (!res.ok) throw new Error('quote error')
-			const j = await res.json()
-			price = j.price
+			const res = await fetch(`${API_ROOT}/api/quote?symbol=${encodeURIComponent(symbol)}`);
+			if (!res.ok) throw new Error('quote error');
+			const j = await res.json();
+			price = j.price;
+			// subscribe via SSE to live updates
+			subscribeSymbol(symbol);
 		} catch (e) {
-			price = null
+			price = null;
 		}
 	}
 
@@ -29,57 +32,90 @@
 		await fetch(`${API_ROOT}/funds`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ user_id, amount: Number(cashToAdd) })
-		})
-		await loadPortfolio()
+			body: JSON.stringify({ user_id, amount: Number(cashToAdd) }),
+		});
+		await loadPortfolio();
 	}
 
 	async function doTrade(side: 'buy' | 'sell') {
-		if (!symbol || qty <= 0) return
+		if (!symbol || qty <= 0) return;
+		// include client-observed price and timestamp for server-side verification
+		const client_price = price;
+		const client_timestamp = new Date().toISOString();
 		const res = await fetch(`${API_ROOT}/trade`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ user_id, symbol, side, quantity: Number(qty) })
-		})
+			body: JSON.stringify({ user_id, symbol, side, quantity: Number(qty), client_price, client_timestamp }),
+		});
 		if (!res.ok) {
-			const txt = await res.text()
-			alert('Trade failed: ' + txt)
-			return
+			const txt = await res.text();
+			alert('Trade failed: ' + txt);
+			return;
 		}
-		await loadPortfolio()
-		await loadHistory()
+		await loadPortfolio();
+		await loadHistory();
 	}
 
 	async function loadPortfolio() {
 		try {
-			const res = await fetch(`${API_ROOT}/portfolio?user_id=${encodeURIComponent(user_id)}`)
-			if (!res.ok) throw new Error('portfolio error')
-			portfolio = await res.json()
+			const res = await fetch(`${API_ROOT}/portfolio?user_id=${encodeURIComponent(user_id)}`);
+			if (!res.ok) throw new Error('portfolio error');
+			portfolio = await res.json();
 		} catch (e) {
-			portfolio = { user_id: '', cash: 0, holdings: [] }
+			portfolio = { user_id: '', cash: 0, holdings: [] };
 		}
 	}
 
 	async function loadHistory() {
 		try {
-			const res = await fetch(`${API_ROOT}/history?user_id=${encodeURIComponent(user_id)}`)
-			if (!res.ok) throw new Error('history error')
-			history = await res.json()
+			const res = await fetch(`${API_ROOT}/history?user_id=${encodeURIComponent(user_id)}`);
+			if (!res.ok) throw new Error('history error');
+			history = await res.json();
 		} catch (e) {
-			history = []
+			history = [];
 		}
 	}
 
+	function initSSE(sym: string) {
+			if (es) return;
+			es = new EventSource(`/api/price-stream?symbol=${encodeURIComponent(sym)}`);
+			es.addEventListener('message', (ev) => {
+					try {
+							const msg = JSON.parse(ev.data);
+							if (msg.type === 'quote' && msg.symbol === sym.toUpperCase()) {
+									price = msg.price;
+							}
+					} catch (e) {
+							// ignore
+					}
+			});
+			es.addEventListener('error', () => {
+					// if connection closed, cleanup
+					// Note: EventSource will auto-retry
+			});
+	}
+
+	function subscribeSymbol(newSymbol: string) {
+			if (es && subscribedSymbol && subscribedSymbol.toUpperCase() === newSymbol.toUpperCase()) return;
+			if (es) {
+					es.close();
+					es = null;
+			}
+			initSSE(newSymbol);
+			subscribedSymbol = newSymbol;
+	}
+
 	onMount(() => {
-		fetchQuote()
-		loadPortfolio()
-		loadHistory()
-		quoteTimer = setInterval(fetchQuote, 5000)
-	})
+		fetchQuote();
+		loadPortfolio();
+		loadHistory();
+		quoteTimer = setInterval(fetchQuote, 5000);
+	});
 
 	onDestroy(() => {
-		if (quoteTimer) clearInterval(quoteTimer)
-	})
+		if (quoteTimer) clearInterval(quoteTimer);
+		if (es) es.close();
+	});
 </script>
 
 <main>

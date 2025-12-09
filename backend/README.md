@@ -25,4 +25,16 @@ Endpoints:
 - `GET /portfolio?user_id=...` - view holdings and cash
 - `GET /history?user_id=...` - trade logs
 
+WebSocket (real-time quotes):
+- `ws://localhost:8000/ws` - connect and send subscribe messages
+
+Messages (JSON):
+- To subscribe: `{ "action": "subscribe", "symbol": "AAPL" }`
+- To unsubscribe: `{ "action": "unsubscribe", "symbol": "AAPL" }`
+- Server quote broadcast: `{ "type": "quote", "symbol": "AAPL", "price": 123.45, "timestamp": "...ISO..." }`
+
+Trade validation:
+- The client should include `client_price` and `client_timestamp` (ISO) in trade requests when possible.
+- Server validates client timestamp skew (<= 30s) and client_price slippage (<= 2%). If invalid, trade is rejected.
+
 DB: SQLite file `backend/backend.db` will be created automatically.

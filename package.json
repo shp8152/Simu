@@ -20,4 +20,8 @@
 		"typescript": "^5.9.3",
 		"vite": "^7.2.2"
 	}
+	,"dependencies": {
+		"yahoo-finance2": "^2.5.0",
+		"lowdb": "^6.0.1"
+	}
 }

@@ -7,8 +7,9 @@ def init_db(engine):
 
 
 def get_or_create_balance(db: Session, user_id: str):
-    b = db.query(models.UserBalance).filter(models.UserBalance.user_id == user_id).first()
-    if not b:
+    # models defines `UserBalance` (not `Balance`) — use that
+    b = db.query(models.UserBalance).filter_by(user_id=user_id).first()
+    if b is None:
         b = models.UserBalance(user_id=user_id, cash=0.0)
         db.add(b)
         db.commit()
