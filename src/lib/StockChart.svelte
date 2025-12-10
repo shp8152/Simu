@@ -3,6 +3,7 @@
   import { writable } from 'svelte/store';
   export let symbol: string;
   export let range: number | string = 'max'; // days or 'max' for full history
+  export let refreshToken: string | number | null = null; // trigger reloads when external state changes
 
   let canvas: HTMLCanvasElement | null = null;
   let chart: any = null;
@@ -14,13 +15,19 @@
   let viewStart = 0;
   let viewEnd = 0;
   let viewSize = 0;
-  // let panMax = 0;
   let dragStartIdx: number | null = null;
-  const MIN_VIEW = 10;
-  const ZOOM_IN_FACTOR = 0.88;
-  const ZOOM_OUT_FACTOR = 1.12;
+  let dragViewStart = 0;
+  let dragging = false;
+  // Prevent over-zoom: minimum visible window
+  const MIN_VIEW = 30;
+  const MAX_VIEW = Number.MAX_SAFE_INTEGER;
+  // slower zoom (closer to 1.0)
+  const ZOOM_IN_FACTOR = 0.96;
+  const ZOOM_OUT_FACTOR = 1.04;
 
   const formatYyMmDd = (iso: string) => {
+    // If the value looks like an integer day index (e.g., 0,1,2...), show "Day N"
+    if (/^\\d+$/.test(String(iso))) return `Day ${iso}`;
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '';
     const yy = String(d.getFullYear()).slice(-2);
@@ -39,12 +46,16 @@
   const setViewWindow = (start: number, end: number) => {
     const len = fullLabels.length;
     if (len === 0) return;
-    const s = Math.max(0, Math.min(start, len - 1));
-    const e = Math.max(s + 1, Math.min(end, len));
+    const desired = Math.min(MAX_VIEW, Math.max(MIN_VIEW, end - start));
+    let s = Math.max(0, Math.min(start, len - 1));
+    let e = s + desired;
+    if (e > len) {
+      e = len;
+      s = Math.max(0, e - desired);
+    }
     viewStart = s;
     viewEnd = e;
     viewSize = viewEnd - viewStart;
-    // panMax = Math.max(0, len - viewSize);
     updateChartData();
   };
 
@@ -60,7 +71,7 @@
     chart.data.datasets[0].data = revValues;
     chart.data.datasets[0].pointRadius = pointRadius;
     chart.data.datasets[0].pointHoverRadius = Math.max(pointRadius, 3);
-    chart.update();
+    chart.update('none'); // immediate update so grid ticks move with drag/zoom
   };
 
   const displayIdxToFullIdx = (displayIdx: number | null) => {
@@ -84,28 +95,31 @@
 
   const handlePointerDown = (evt: PointerEvent) => {
     dragStartIdx = pixelToFullIdx(evt);
+    dragViewStart = viewStart;
+    dragging = true;
   };
 
-  const handlePointerUp = (evt: PointerEvent) => {
-    const endIdx = pixelToFullIdx(evt);
-    if (dragStartIdx != null && endIdx != null && dragStartIdx !== endIdx) {
-      const s = Math.min(dragStartIdx, endIdx);
-      const e = Math.max(dragStartIdx, endIdx) + 1;
-      setViewWindow(s, e);
-    }
+  const handlePointerMove = (evt: PointerEvent) => {
+    if (!dragging) return;
+    const currentIdx = pixelToFullIdx(evt);
+    if (dragStartIdx == null || currentIdx == null || viewSize === 0) return;
+    const delta = dragStartIdx - currentIdx; // follow drag direction
+    setViewWindow(dragViewStart + delta, dragViewStart + delta + viewSize);
+  };
+
+  const handlePointerUp = () => {
     dragStartIdx = null;
+    dragging = false;
   };
-
-  // const panBy = (delta: number) => {
-  //   if (fullLabels.length === 0 || viewSize === 0) return;
-  //   const nextStart = Math.max(0, Math.min(viewStart + delta, fullLabels.length - viewSize));
-  //   setViewWindow(nextStart, nextStart + viewSize);
-  // };
 
   const zoomAtIdx = (centerIdx: number | null, factor: number) => {
     if (fullLabels.length === 0 || viewSize === 0) return;
+    if (viewSize <= MIN_VIEW && factor < 1) return; // already at min zoom
     const center = centerIdx ?? Math.round(viewStart + viewSize / 2);
-    const nextSize = Math.max(MIN_VIEW, Math.min(fullLabels.length, Math.round(viewSize * factor)));
+    const nextSize = Math.max(
+      MIN_VIEW,
+      Math.min(MAX_VIEW, Math.min(fullLabels.length, Math.round(viewSize * factor)))
+    );
     let nextStart = Math.round(center - nextSize / 2);
     let nextEnd = nextStart + nextSize;
     if (nextStart < 0) {
@@ -123,18 +137,33 @@
   const handleWheel = (evt: WheelEvent) => {
     if (!chart) return;
     evt.preventDefault();
-    // // Vertical wheel -> zoom, horizontal -> pan
-    // if (Math.abs(evt.deltaY) >= Math.abs(evt.deltaX)) {
-    //   const factor = evt.deltaY > 0 ? ZOOM_OUT_FACTOR : ZOOM_IN_FACTOR;
-    //   zoomAtIdx(pixelToFullIdx(evt), factor);
-    // } else {
-    //   const step = Math.max(1, Math.round((viewSize || 1) * (evt.deltaX / 300)));
-    //   panBy(step);
-    // }
     // Wheel only zooms; horizontal movement ignored
     const factor = evt.deltaY > 0 ? ZOOM_OUT_FACTOR : ZOOM_IN_FACTOR;
     zoomAtIdx(pixelToFullIdx(evt), factor);
   };
+
+  const panBy = (delta: number) => {
+    if (fullLabels.length === 0 || viewSize === 0) return;
+    const nextStart = Math.max(0, Math.min(viewStart + delta, fullLabels.length - viewSize));
+    setViewWindow(nextStart, nextStart + viewSize);
+  };
+
+  const handleKeyDown = (evt: KeyboardEvent) => {
+    const target = evt.target as HTMLElement | null;
+    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+    const step = Math.max(1, Math.round(viewSize * 0.1));
+    if (evt.key === 'ArrowLeft') {
+      evt.preventDefault();
+      panBy(-step);
+    } else if (evt.key === 'ArrowRight') {
+      evt.preventDefault();
+      panBy(step);
+    }
+  };
+
+  export function resetView() {
+    setViewWindow(0, fullLabels.length || MIN_VIEW);
+  }
 
   async function load() {
     if (!symbol) return;
@@ -186,6 +215,7 @@
       }
 
       unsubscribe = dataStore.subscribe((arr) => {
+        // When timestamps look like YYYY-MM-DD, show yymmdd; otherwise show raw
         fullLabels = arr.map((d) => formatYyMmDd(d.time));
         fullValues = arr.map((d) => d.close);
 
@@ -193,7 +223,6 @@
           viewStart = 0;
           viewEnd = 0;
           viewSize = 0;
-          // panMax = 0;
           if (chart) {
             chart.data.labels = [];
             chart.data.datasets[0].data = [];
@@ -202,13 +231,7 @@
           return;
         }
 
-        if (viewSize === 0 || viewEnd > fullLabels.length) {
-          viewStart = 0;
-          viewEnd = fullLabels.length;
-          viewSize = viewEnd - viewStart;
-          // panMax = 0;
-        }
-        if (viewStart >= fullLabels.length) {
+        if (viewSize === 0 || viewEnd > fullLabels.length || viewStart >= fullLabels.length) {
           viewStart = 0;
           viewEnd = fullLabels.length;
           viewSize = viewEnd - viewStart;
@@ -240,12 +263,17 @@
             },
             options: {
               responsive: true,
+              animation: false,
+              transitions: {
+                active: { animation: { duration: 0 } },
+                resize: { animation: { duration: 0 } },
+              },
               scales: {
                 // Show newest data on the right by reversing the x-axis
                 x: {
                   display: true,
                   reverse: true,
-                  ticks: { maxRotation: 0, autoSkip: true, mirror: true },
+                  ticks: { maxRotation: 0, autoSkip: true, mirror: false, padding: 6 },
                 },
                 y: { display: true, position: 'right' },
               },
@@ -253,9 +281,11 @@
           });
           if (canvas) {
             canvas.addEventListener('pointerdown', handlePointerDown);
+            canvas.addEventListener('pointermove', handlePointerMove);
             canvas.addEventListener('pointerup', handlePointerUp);
             canvas.addEventListener('wheel', handleWheel, { passive: false });
           }
+          window.addEventListener('keydown', handleKeyDown);
         } else {
           chart.data.labels = revLabels;
           chart.data.datasets[0].data = revValues;
@@ -273,11 +303,6 @@
 
   onDestroy(() => {
     try {
-      if (canvas) {
-        canvas.removeEventListener('pointerdown', handlePointerDown);
-        canvas.removeEventListener('pointerup', handlePointerUp);
-        canvas.removeEventListener('wheel', handleWheel);
-      }
       if (unsubscribe) {
         unsubscribe();
         unsubscribe = null;
@@ -286,19 +311,42 @@
         chart.destroy();
         chart = null;
       }
+      if (canvas) {
+        canvas.removeEventListener('pointerdown', handlePointerDown);
+        canvas.removeEventListener('pointermove', handlePointerMove);
+        canvas.removeEventListener('pointerup', handlePointerUp);
+        canvas.removeEventListener('wheel', handleWheel);
+      }
+      window.removeEventListener('keydown', handleKeyDown);
     } catch (e) {
       console.error('[StockChart] error during cleanup', e);
     }
   });
 
-  // Reload when symbol or range changes (after mount to avoid SSR fetch)
-  $: if (mounted && symbol && range !== undefined) load();
+  // Reload when symbol or range or refreshToken changes (after mount to avoid SSR fetch)
+  $: if (mounted && symbol && range !== undefined && refreshToken !== undefined) load();
 </script>
 
 <div style="width:100%; max-width:900px;">
-  <canvas bind:this={canvas}></canvas>
+  <div class="chart-wrap">
+    <canvas bind:this={canvas}></canvas>
+    {#if viewSize > 0}
+      <div class="chart-badge">{viewSize}d</div>
+    {/if}
+  </div>
 </div>
 
 <style>
+  .chart-wrap { position: relative; width: 100%; }
   canvas { width: 100%; height: 320px; }
+  .chart-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    border-radius: 6px;
+  }
 </style>

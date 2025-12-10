@@ -10,7 +10,11 @@ export const POST: RequestHandler = async ({ request }) => {
       logServer('VALIDATION /api/funds missing params', body);
       return new Response(JSON.stringify({ error: 'user_id and amount required' }), { status: 400 });
     }
-    const r = db.addFunds(body.user_id, body.amount);
+    const r: any = db.addFunds(body.user_id, body.amount);
+    if (r?.error) {
+      logServer('RESPONSE /api/funds disabled', r);
+      return new Response(JSON.stringify(r), { status: 400 });
+    }
     logServer('RESPONSE /api/funds', r);
     return new Response(JSON.stringify(r));
   } catch (err: any) {

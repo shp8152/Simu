@@ -2,8 +2,23 @@ import type { RequestHandler } from './$types';
 import yf from '../../../lib/yf';
 import { logServer } from '../../../lib/logger';
 
+const useMockFlag = () =>
+  process.env.USE_MOCK_YF === '1' || process.env.USE_MOCK_YF === 'true';
+
+async function getProvider(useMock: boolean) {
+  if (useMock) {
+    try {
+      const mod = await import('../../../lib/yf.mock');
+      return (mod as any).default ?? mod;
+    } catch (e) {
+      logServer('MOCK LOAD FAIL chart', { err: String(e) });
+    }
+  }
+  return yf;
+}
+
 // Returns daily historical closes for a symbol
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, request }) => {
   const symbol = (url.searchParams.get('symbol') || '').toUpperCase();
   const rangeParam = url.searchParams.get('range') || '30'; // 'max' or number of days
   let range: number | 'max' = Number(rangeParam);
@@ -11,13 +26,15 @@ export const GET: RequestHandler = async ({ url }) => {
   if (!symbol) return new Response(JSON.stringify({ error: 'symbol required' }), { status: 400 });
 
   try {
+    const useMock = useMockFlag() || request.headers.get('x-mode') === 'tournament';
+    const provider: any = await getProvider(useMock);
     logServer('REQUEST /api/chart', { symbol, range });
     const end = new Date();
     let period1: string;
     const period2 = end.toISOString();
     if (range === 'max') {
-      // start from year 2000 to capture long history
-      period1 = new Date('2020-01-01T00:00:00Z').toISOString();
+      // allow long history; start from year 2000
+      period1 = new Date('2000-01-01T00:00:00Z').toISOString();
     } else {
       const start = new Date(end.getTime() - (range as number) * 24 * 60 * 60 * 1000);
       period1 = start.toISOString();
@@ -94,13 +111,18 @@ export const GET: RequestHandler = async ({ url }) => {
 
     logServer('CHART ARRAYS', { timestamps_len: timestamps.length, closes_len: closes.length, opens_len: opens.length, highs_len: highs.length, lows_len: lows.length });
 
-    const data = timestamps.map((t: number, i: number) => ({
-      time: new Date(t * 1000).toISOString(),
-      open: opens[i] ?? null,
-      high: highs[i] ?? null,
-      low: lows[i] ?? null,
-      close: closes[i] ?? null,
-    })).filter((d: any) => d.close != null);
+    const isDayIndex = timestamps.length > 0 && Math.max(...timestamps) < 5000;
+
+    const data = timestamps.map((t: number, i: number) => {
+      const time = isDayIndex ? String(t) : new Date(t * 1000).toISOString();
+      return {
+        time,
+        open: opens[i] ?? null,
+        high: highs[i] ?? null,
+        low: lows[i] ?? null,
+        close: closes[i] ?? null,
+      };
+    }).filter((d: any) => d.close != null && d.time != null);
 
     if (data.length === 0) {
       logServer('CHART PARSE EMPTY', { symbol, timestamps_len: timestamps.length, closes_len: closes.length });

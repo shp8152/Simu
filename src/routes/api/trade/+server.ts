@@ -2,6 +2,7 @@ import type { RequestHandler } from './$types';
 import yf from '../../../lib/yf';
 import * as db from '../../../lib/db';
 import { logServer } from '../../../lib/logger';
+import { ENABLE_BANKRUPTCY } from '../../../lib/gameConfig';
 
 type TradeReq = {
   user_id: string;
@@ -72,6 +73,12 @@ export const POST: RequestHandler = async ({ request }) => {
 
     const allowedTimeSkew = 30; // seconds
     const allowedSlippage = 0.02; // 2%
+
+    const currentBalance = db.getOrCreateBalance(body.user_id);
+    if (ENABLE_BANKRUPTCY && currentBalance.bankrupt) {
+      logServer('VALIDATION /api/trade bankrupt user', { user_id: body.user_id });
+      return new Response(JSON.stringify({ error: 'user is bankrupt' }), { status: 400 });
+    }
 
     if (body.client_timestamp) {
       if (body.client_price == null) {

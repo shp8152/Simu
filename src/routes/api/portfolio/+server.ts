@@ -9,7 +9,7 @@ export const GET: RequestHandler = async ({ url }) => {
     logServer('REQUEST /api/portfolio', { user_id });
     const b = db.getBalance(user_id);
     const holdings = db.getHoldings(user_id);
-    const resp = { user_id, cash: b.cash, holdings };
+    const resp = { user_id, cash: b.cash, holdings, bankrupt: b.bankrupt, day: b.day };
     logServer('RESPONSE /api/portfolio', resp);
     return new Response(JSON.stringify(resp));
   } catch (err: any) {
