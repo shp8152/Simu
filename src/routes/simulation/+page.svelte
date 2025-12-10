@@ -15,8 +15,8 @@
 	let favorites: string[] = [];
 	let symbolList: { symbol: string; price: number | null; changePct: number | null; holdingQty: number }[] = [];
 	let searchInput = '';
-let availableSymbols: { symbol: string; name?: string }[] = [];
-let suggestionsLoading = false;
+	let availableSymbols: { symbol: string; name?: string }[] = [];
+	let suggestionsLoading = false;
 
 	const API_ROOT = '/api';
 
@@ -124,71 +124,71 @@ let suggestionsLoading = false;
 		refreshSymbolList();
 	}
 
-async function refreshSymbolList() {
-	const list = [];
-	for (const sym of favorites) {
-		const current = await fetchQuoteFor(sym);
-		const holding = portfolio.holdings?.find((h: any) => h.symbol === sym)?.quantity ?? 0;
-		let changePct: number | null = null;
-		try {
-			const chartRes = await fetch(`${API_ROOT}/chart?symbol=${encodeURIComponent(sym)}&range=3`);
-			if (chartRes.ok) {
-				const data = await chartRes.json();
-				const points = data?.data || [];
-				if (points.length >= 2) {
-					const prev = points[points.length - 2].close;
-					const last = points[points.length - 1].close;
-					if (prev && last) {
-						changePct = ((last - prev) / prev) * 100;
+	async function refreshSymbolList() {
+		const list = [];
+		for (const sym of favorites) {
+			const current = await fetchQuoteFor(sym);
+			const holding = portfolio.holdings?.find((h: any) => h.symbol === sym)?.quantity ?? 0;
+			let changePct: number | null = null;
+			try {
+				const chartRes = await fetch(`${API_ROOT}/chart?symbol=${encodeURIComponent(sym)}&range=3`);
+				if (chartRes.ok) {
+					const data = await chartRes.json();
+					const points = data?.data || [];
+					if (points.length >= 2) {
+						const prev = points[points.length - 2].close;
+						const last = points[points.length - 1].close;
+						if (prev && last) {
+							changePct = ((last - prev) / prev) * 100;
+						}
 					}
 				}
+			} catch (_) {
+				// ignore
 			}
-		} catch (_) {
-			// ignore
+			list.push({ symbol: sym, price: current, changePct, holdingQty: holding });
 		}
-		list.push({ symbol: sym, price: current, changePct, holdingQty: holding });
+		symbolList = list;
 	}
-	symbolList = list;
-}
 
-onMount(() => {
-	fetchQuote();
-	loadPortfolio();
-	loadHistory();
-	loadLeaderboard();
-	loadSymbols();
-	quoteTimer = setInterval(fetchQuote, 5000);
-});
+	onMount(() => {
+		fetchQuote();
+		loadPortfolio();
+		loadHistory();
+		loadLeaderboard();
+		loadSymbols();
+		quoteTimer = setInterval(fetchQuote, 5000);
+	});
 
 	onDestroy(() => {
-	if (quoteTimer) clearInterval(quoteTimer);
-});
+		if (quoteTimer) clearInterval(quoteTimer);
+	});
 
-async function loadSymbols(query: string) {
-	if (!query.trim()) {
-		availableSymbols = [];
-		return;
+	async function loadSymbols(query: string) {
+		if (!query.trim()) {
+			availableSymbols = [];
+			return;
+		}
+		try {
+			suggestionsLoading = true;
+			const res = await fetch(`${API_ROOT}/symbols?q=${encodeURIComponent(query)}`);
+			if (!res.ok) throw new Error('symbols error');
+			const j = await res.json();
+			availableSymbols = j.results || [];
+		} catch (e) {
+			availableSymbols = [];
+		} finally {
+			suggestionsLoading = false;
+		}
 	}
-	try {
-		suggestionsLoading = true;
-		const res = await fetch(`${API_ROOT}/symbols?q=${encodeURIComponent(query)}`);
-		if (!res.ok) throw new Error('symbols error');
-		const j = await res.json();
-		availableSymbols = j.results || [];
-	} catch (e) {
+
+	$: if (searchInput.trim()) {
+		loadSymbols(searchInput.trim());
+	} else {
 		availableSymbols = [];
-	} finally {
-		suggestionsLoading = false;
 	}
-}
 
-$: if (searchInput.trim()) {
-	loadSymbols(searchInput.trim());
-} else {
-	availableSymbols = [];
-}
-
-$: filteredSuggestions = availableSymbols.slice(0, 8);
+	$: filteredSuggestions = availableSymbols.slice(0, 8);
 </script>
 
 <main>
@@ -243,9 +243,7 @@ $: filteredSuggestions = availableSymbols.slice(0, 8);
 						>
 							<div style="display:flex; justify-content:space-between; font-weight:bold;">
 								<span>{item.symbol}</span>
-								<span
-									style={`color:${item.changePct != null ? (item.changePct >= 0 ? 'green' : 'crimson') : '#333'};`}
-								>
+								<span style={`color:${item.changePct != null ? (item.changePct >= 0 ? 'green' : 'crimson') : '#333'};`}>
 									{item.price ?? '-'}
 								</span>
 							</div>

@@ -9,7 +9,10 @@
 	<h1>모드 선택</h1>
 	<p style="color:#666;">원하는 모드를 선택하세요.</p>
 	<div style="display:flex; gap:1rem; flex-wrap:wrap;">
-		<button class="card" on:click={toTournament}>
+		<button
+			class="card"
+			on:click={toTournament}
+		>
 			<h2>토너먼트</h2>
 			<ul>
 				<li>로그인 필요</li>
@@ -17,7 +20,10 @@
 				<li>리더보드 경쟁</li>
 			</ul>
 		</button>
-		<button class="card" on:click={toSimulation}>
+		<button
+			class="card"
+			on:click={toSimulation}
+		>
 			<h2>진짜 모의</h2>
 			<ul>
 				<li>로그인 없이 바로 체험</li>
@@ -29,8 +35,20 @@
 </main>
 
 <style>
-	main { padding: 1rem; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue'; }
-	ul { margin: 0; padding-left: 1.2rem; color: #444; }
+	main {
+		padding: 1rem;
+		font-family:
+			system-ui,
+			-apple-system,
+			'Segoe UI',
+			Roboto,
+			'Helvetica Neue';
+	}
+	ul {
+		margin: 0;
+		padding-left: 1.2rem;
+		color: #444;
+	}
 	.card {
 		flex: 1;
 		min-width: 240px;
