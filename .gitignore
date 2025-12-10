@@ -7,7 +7,7 @@ node_modules
 .wrangler
 /.svelte-kit
 /build
-
+data.json
 # OS
 .DS_Store
 Thumbs.db
