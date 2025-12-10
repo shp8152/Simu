@@ -14,7 +14,7 @@
   let viewStart = 0;
   let viewEnd = 0;
   let viewSize = 0;
-  let panMax = 0;
+  // let panMax = 0;
   let dragStartIdx: number | null = null;
   const MIN_VIEW = 10;
   const ZOOM_IN_FACTOR = 0.88;
@@ -44,7 +44,7 @@
     viewStart = s;
     viewEnd = e;
     viewSize = viewEnd - viewStart;
-    panMax = Math.max(0, len - viewSize);
+    // panMax = Math.max(0, len - viewSize);
     updateChartData();
   };
 
@@ -96,11 +96,11 @@
     dragStartIdx = null;
   };
 
-  const panBy = (delta: number) => {
-    if (fullLabels.length === 0 || viewSize === 0) return;
-    const nextStart = Math.max(0, Math.min(viewStart + delta, fullLabels.length - viewSize));
-    setViewWindow(nextStart, nextStart + viewSize);
-  };
+  // const panBy = (delta: number) => {
+  //   if (fullLabels.length === 0 || viewSize === 0) return;
+  //   const nextStart = Math.max(0, Math.min(viewStart + delta, fullLabels.length - viewSize));
+  //   setViewWindow(nextStart, nextStart + viewSize);
+  // };
 
   const zoomAtIdx = (centerIdx: number | null, factor: number) => {
     if (fullLabels.length === 0 || viewSize === 0) return;
@@ -123,14 +123,17 @@
   const handleWheel = (evt: WheelEvent) => {
     if (!chart) return;
     evt.preventDefault();
-    // Vertical wheel -> zoom, horizontal -> pan
-    if (Math.abs(evt.deltaY) >= Math.abs(evt.deltaX)) {
-      const factor = evt.deltaY > 0 ? ZOOM_OUT_FACTOR : ZOOM_IN_FACTOR;
-      zoomAtIdx(pixelToFullIdx(evt), factor);
-    } else {
-      const step = Math.max(1, Math.round((viewSize || 1) * (evt.deltaX / 300)));
-      panBy(step);
-    }
+    // // Vertical wheel -> zoom, horizontal -> pan
+    // if (Math.abs(evt.deltaY) >= Math.abs(evt.deltaX)) {
+    //   const factor = evt.deltaY > 0 ? ZOOM_OUT_FACTOR : ZOOM_IN_FACTOR;
+    //   zoomAtIdx(pixelToFullIdx(evt), factor);
+    // } else {
+    //   const step = Math.max(1, Math.round((viewSize || 1) * (evt.deltaX / 300)));
+    //   panBy(step);
+    // }
+    // Wheel only zooms; horizontal movement ignored
+    const factor = evt.deltaY > 0 ? ZOOM_OUT_FACTOR : ZOOM_IN_FACTOR;
+    zoomAtIdx(pixelToFullIdx(evt), factor);
   };
 
   async function load() {
@@ -190,7 +193,7 @@
           viewStart = 0;
           viewEnd = 0;
           viewSize = 0;
-          panMax = 0;
+          // panMax = 0;
           if (chart) {
             chart.data.labels = [];
             chart.data.datasets[0].data = [];
@@ -203,8 +206,14 @@
           viewStart = 0;
           viewEnd = fullLabels.length;
           viewSize = viewEnd - viewStart;
-          panMax = 0;
+          // panMax = 0;
         }
+        if (viewStart >= fullLabels.length) {
+          viewStart = 0;
+          viewEnd = fullLabels.length;
+          viewSize = viewEnd - viewStart;
+        }
+
 
         const sliceLabels = fullLabels.slice(viewStart, viewEnd);
         const sliceValues = fullValues.slice(viewStart, viewEnd);

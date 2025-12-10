@@ -1,7 +1,6 @@
-<h1>Welcome to SvelteKit</h1>
-<p>Visit <a href="https://svelte.dev/docs/kit">svelte.dev/docs/kit</a> to read the documentation</p>
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte'
+	import StockChart from '../lib/StockChart.svelte'
 
 	let user_id = 'demo_user'
 	let symbol = 'AAPL'
@@ -12,7 +11,8 @@
 	let history: any[] = []
 	let quoteTimer: any
 
-	const API_ROOT = 'http://localhost:8000'
+	// Use relative API root so the SvelteKit server routes are called
+	const API_ROOT = '/api'
 
 	async function fetchQuote() {
 		try {
@@ -93,6 +93,10 @@
 		<label>심볼: <input bind:value={symbol} /></label>
 		<button on:click={fetchQuote}>가격 조회</button>
 		<div>현재가: {price ?? '불러오는 중...'}</div>
+		<!-- 차트 표시: 휠로 줌/스크롤, 드래그로 영역 확대 -->
+		<div style="margin-top:1rem">
+			<StockChart {symbol} />
+		</div>
 	</section>
 
 	<section style="margin-top:1rem">
