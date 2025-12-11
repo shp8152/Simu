@@ -7,8 +7,8 @@ export const GET: RequestHandler = async ({ url }) => {
 	if (!user_id) return new Response(JSON.stringify({ error: 'user_id required' }), { status: 400 });
 	try {
 		logServer('REQUEST /api/portfolio', { user_id });
-		const b = db.getBalance(user_id);
-		const holdings = db.getHoldings(user_id);
+    const b = await db.getBalance(user_id);
+    const holdings = await db.getHoldings(user_id);
 		const resp = { user_id, cash: b.cash, holdings, bankrupt: b.bankrupt, day: b.day };
 		logServer('RESPONSE /api/portfolio', resp);
 		return new Response(JSON.stringify(resp));

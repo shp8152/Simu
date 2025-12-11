@@ -62,9 +62,9 @@ function startSnapshotLogging() {
 	}, 10_000);
 }
 
-function generateSeries(period1?: string, period2?: string, intervalMs = 24 * 60 * 60 * 1000, symbol = 'MOCK', userSeed = 0) {
+async function generateSeries(period1?: string, period2?: string, intervalMs = 24 * 60 * 60 * 1000, symbol = 'MOCK', userSeed = 0) {
 	const daysDefault = DEMO_DEFAULT_DAYS > 0 ? DEMO_DEFAULT_DAYS : 120;
-	const offsetDays = IS_TURN_MODE ? getDayOffset() : 0;
+	const offsetDays = IS_TURN_MODE ? await getDayOffset() : 0;
 	const maxPoints = 2000;
 	const ts: number[] = [];
 	const close: number[] = [];
@@ -108,18 +108,18 @@ function generateSeries(period1?: string, period2?: string, intervalMs = 24 * 60
 
 const quote = async (symbol: string, opts: ChartOpts & { user?: string } = {}) => {
 	symbol = clampSymbol(symbol);
-	const userSeed = opts.user ? getOrCreateSeed(opts.user) : 0;
-	const series = generateSeries(undefined, undefined, 24 * 60 * 60 * 1000, symbol, userSeed);
+	const userSeed = opts.user ? await getOrCreateSeed(opts.user) : 0;
+	const series = await generateSeries(undefined, undefined, 24 * 60 * 60 * 1000, symbol, userSeed);
 	const last = series.quote.close[series.quote.close.length - 1] ?? basePrice(symbol, userSeed);
 	return { symbol, regularMarketPrice: last };
 };
 
 const chart = async (symbol: string, opts: ChartOpts & { user?: string } = {}) => {
 	symbol = clampSymbol(symbol);
-	const userSeed = opts.user ? getOrCreateSeed(opts.user) : 0;
+	const userSeed = opts.user ? await getOrCreateSeed(opts.user) : 0;
 	const interval = opts.interval || '1d';
 	const intervalMs = interval === '1m' ? 60 * 1000 : 24 * 60 * 60 * 1000;
-	const series = generateSeries(opts.period1, opts.period2, intervalMs, symbol, userSeed);
+	const series = await generateSeries(opts.period1, opts.period2, intervalMs, symbol, userSeed);
 	return {
 		result: [
 			{
@@ -133,10 +133,10 @@ const chart = async (symbol: string, opts: ChartOpts & { user?: string } = {}) =
 // Optional historical() mock (some legacy code paths still attempt it)
 const historical = async (symbol: string, opts: ChartOpts & { user?: string } = {}) => {
 	symbol = clampSymbol(symbol);
-	const userSeed = opts.user ? getOrCreateSeed(opts.user) : 0;
+	const userSeed = opts.user ? await getOrCreateSeed(opts.user) : 0;
 	const interval = opts.interval || '1d';
 	const intervalMs = interval === '1m' ? 60 * 1000 : 24 * 60 * 60 * 1000;
-	const series = generateSeries(opts.period1, opts.period2, intervalMs, symbol, userSeed);
+	const series = await generateSeries(opts.period1, opts.period2, intervalMs, symbol, userSeed);
 	return series.timestamp.map((ts, i) => ({
 		date: new Date(ts * 1000).toISOString(),
 		open: series.quote.open[i],

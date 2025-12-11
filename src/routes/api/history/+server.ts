@@ -7,7 +7,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	if (!user_id) return new Response(JSON.stringify({ error: 'user_id required' }), { status: 400 });
 	try {
 		logServer('REQUEST /api/history', { user_id });
-		const rows = db.getTradeHistory(user_id);
+		const rows = await db.getTradeHistory(user_id);
 		logServer('RESPONSE /api/history', { user_id, count: rows.length });
 		return new Response(JSON.stringify(rows));
 	} catch (err: any) {

@@ -20,7 +20,7 @@ async function getProvider(useMock: boolean) {
 export const GET: RequestHandler = async ({ url }) => {
 	try {
 		const topParam = Number(url.searchParams.get('top') || '0');
-		const users = db.listUsers();
+    const users = await db.listUsers();
 		const symbolSet = new Set<string>();
 		users.forEach((u) => {
 			(u.holdings || []).forEach((h) => {

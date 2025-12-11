@@ -74,7 +74,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const allowedTimeSkew = 30; // seconds
 		const allowedSlippage = 0.02; // 2%
 
-		const currentBalance = db.getOrCreateBalance(body.user_id);
+    const currentBalance = await db.getOrCreateBalance(body.user_id);
 		if (ENABLE_BANKRUPTCY && currentBalance.bankrupt) {
 			logServer('VALIDATION /api/trade bankrupt user', { user_id: body.user_id });
 			return new Response(JSON.stringify({ error: 'user is bankrupt' }), { status: 400 });
@@ -111,7 +111,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 		}
 
-		const balance = db.getOrCreateBalance(body.user_id);
+    const balance = await db.getOrCreateBalance(body.user_id);
 		const total = serverPrice * body.quantity;
 		if (side === 'buy') {
 			if (balance.cash + 1e-9 < total) {

@@ -13,7 +13,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			return new Response(JSON.stringify({ error: 'username and password required' }), { status: 400 });
 		}
 		try {
-			createAccount(username, password);
+      await createAccount(username, password);
 			logServer('SIGNUP', { username });
 			return new Response(JSON.stringify({ ok: true, username }), {
 				headers: { 'set-cookie': makeCookie(username) },
