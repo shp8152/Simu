@@ -156,7 +156,7 @@
 		loadPortfolio();
 		loadHistory();
 		loadLeaderboard();
-		loadSymbols();
+		loadSymbols('A');
 		quoteTimer = setInterval(fetchQuote, 5000);
 	});
 

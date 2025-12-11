@@ -20,15 +20,15 @@
 	let symbolList: { symbol: string; price: number | null; changePct: number | null; holdingQty: number }[] = [];
 	let availableSymbols: string[] = [];
 	let chartRef: any = null;
-let userDay: number | null = null;
+	let userDay: number | null = null;
 	let sessionChecked = false;
-let dataMode: 'mock' | 'live' = 'mock'; // mock(토너먼트 데이터) / live(실시간)
-const requestHeaders = () => {
-	const h: Record<string, string> = {};
-	if (dataMode === 'mock') h['x-mode'] = 'tournament';
-	if (user_id) h['x-user-id'] = user_id;
-	return h;
-};
+	let dataMode: 'mock' | 'live' = 'mock'; // mock(토너먼트 데이터) / live(실시간)
+	const requestHeaders = () => {
+		const h: Record<string, string> = {};
+		if (dataMode === 'mock') h['x-mode'] = 'tournament';
+		if (user_id) h['x-user-id'] = user_id;
+		return h;
+	};
 
 	// Use relative API root so the SvelteKit server routes are called
 	const API_ROOT = '/api';
@@ -406,15 +406,15 @@ const requestHeaders = () => {
 					<div>현재가: {price ?? '불러오는 중...'}</div>
 					<!-- 차트 표시: 휠로 줌/스크롤, 드래그로 영역 이동 -->
 					<div style="margin-top:1rem">
-					{#key dayOffset}
-						<StockChart
-							bind:this={chartRef}
-							{symbol}
-							refreshToken={dayOffset}
-							mode={dataMode === 'mock' ? 'tournament' : 'live'}
-							userId={user_id}
-						/>
-					{/key}
+						{#key dayOffset}
+							<StockChart
+								bind:this={chartRef}
+								{symbol}
+								refreshToken={dayOffset}
+								mode={dataMode === 'mock' ? 'tournament' : 'live'}
+								userId={user_id}
+							/>
+						{/key}
 						<div style="margin-top:.5rem">
 							<button on:click={() => chartRef?.resetView?.()}>배율 리셋</button>
 						</div>

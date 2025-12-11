@@ -62,13 +62,7 @@ function startSnapshotLogging() {
 	}, 10_000);
 }
 
-function generateSeries(
-	period1?: string,
-	period2?: string,
-	intervalMs = 24 * 60 * 60 * 1000,
-	symbol = 'MOCK',
-	userSeed = 0
-) {
+function generateSeries(period1?: string, period2?: string, intervalMs = 24 * 60 * 60 * 1000, symbol = 'MOCK', userSeed = 0) {
 	const daysDefault = DEMO_DEFAULT_DAYS > 0 ? DEMO_DEFAULT_DAYS : 120;
 	const offsetDays = IS_TURN_MODE ? getDayOffset() : 0;
 	const maxPoints = 2000;
@@ -87,10 +81,7 @@ function generateSeries(
 	const volScale = 0.6 + ((seed % 11) / 11) * 0.8; // 0.6 - 1.4
 	const driftBase = ((seed % 13) / 13) * 0.4; // 0 - 0.4
 	for (let i = 0; i < totalDays; i++) {
-		const wiggle =
-			(Math.sin((i / 7) + phase1 * Math.PI * 2) * 1.5 + Math.cos((i / 11) + phase2 * Math.PI * 2) * 0.8) *
-			DEMO_VOLATILITY *
-			volScale;
+		const wiggle = (Math.sin(i / 7 + phase1 * Math.PI * 2) * 1.5 + Math.cos(i / 11 + phase2 * Math.PI * 2) * 0.8) * DEMO_VOLATILITY * volScale;
 		const drift = (i / 200) * (0.2 + driftBase);
 		const priceRaw = Math.max(5, b + wiggle + drift);
 		const price = DEMO_INT_PRICES ? Math.round(priceRaw) : Number(priceRaw.toFixed(2));

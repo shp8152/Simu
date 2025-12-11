@@ -26,8 +26,7 @@ export const GET: RequestHandler = async ({ url, request }) => {
 
 	try {
 		const userId = request.headers.get('x-user-id') || url.searchParams.get('user_id') || '';
-		const useMock =
-			useMockFlag() || request.headers.get('x-mode') === 'tournament' || url.searchParams.get('mode') === 'tournament';
+		const useMock = useMockFlag() || request.headers.get('x-mode') === 'tournament' || url.searchParams.get('mode') === 'tournament';
 		const provider: any = await getProvider(useMock);
 		logServer('REQUEST /api/chart', { symbol, range, useMock, userId });
 		const end = new Date();
