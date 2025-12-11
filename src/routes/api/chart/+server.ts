@@ -25,9 +25,11 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	if (!symbol) return new Response(JSON.stringify({ error: 'symbol required' }), { status: 400 });
 
 	try {
-		const useMock = useMockFlag() || request.headers.get('x-mode') === 'tournament';
+		const userId = request.headers.get('x-user-id') || url.searchParams.get('user_id') || '';
+		const useMock =
+			useMockFlag() || request.headers.get('x-mode') === 'tournament' || url.searchParams.get('mode') === 'tournament';
 		const provider: any = await getProvider(useMock);
-		logServer('REQUEST /api/chart', { symbol, range });
+		logServer('REQUEST /api/chart', { symbol, range, useMock, userId });
 		const end = new Date();
 		let period1: string;
 		const period2 = end.toISOString();
@@ -39,9 +41,9 @@ export const GET: RequestHandler = async ({ url, request }) => {
 			period1 = start.toISOString();
 		}
 
-		logServer('FETCHING CHART', { symbol, period1, period2, interval: '1d' });
+		logServer('FETCHING CHART', { symbol, period1, period2, interval: '1d', useMock });
 		// Use chart() API (historical() is deprecated)
-		const resp: any = await (yf as any).chart(symbol, { period1, period2, interval: '1d' });
+		const resp: any = await (provider as any).chart(symbol, { period1, period2, interval: '1d', user: userId });
 		// log a small summary of the raw response
 		try {
 			const respKeys = resp && typeof resp === 'object' ? Object.keys(resp) : null;

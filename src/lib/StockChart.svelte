@@ -4,6 +4,7 @@
 	export let symbol: string;
 	export let range: number | string = 'max'; // days or 'max' for full history
 	export let refreshToken: string | number | null = null; // trigger reloads when external state changes
+	export let mode: 'tournament' | 'live' | string | null = null; // pass through to API headers
 
 	let canvas: HTMLCanvasElement | null = null;
 	let chart: any = null;
@@ -24,6 +25,10 @@
 	// slower zoom (closer to 1.0)
 	const ZOOM_IN_FACTOR = 0.96;
 	const ZOOM_OUT_FACTOR = 1.04;
+
+	const log = (...args: any[]) => {
+		console.log('[StockChart]', ...args);
+	};
 
 	const formatYyMmDd = (iso: string) => {
 		// If the value looks like an integer day index (e.g., 0,1,2...), show "Day N"
@@ -159,6 +164,7 @@
 	};
 
 	export function resetView() {
+		log('resetView', { total: fullLabels.length });
 		setViewWindow(0, fullLabels.length || MIN_VIEW);
 	}
 
@@ -166,27 +172,33 @@
 		if (!symbol) return;
 		try {
 			const qp = typeof range === 'string' ? `range=${encodeURIComponent(range)}` : `range=${Number(range)}`;
-			const res = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&${qp}`);
+			log('fetch chart start', { symbol, range, qp, mode, refreshToken });
+			const res = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&${qp}`, {
+				headers: mode ? { 'x-mode': mode } : undefined,
+			});
 			if (!res.ok) {
+				log('fetch chart failed', { status: res.status });
 				dataStore.set([]);
 				return;
 			}
 			const j = await res.json();
+			log('fetch chart success', { points: Array.isArray(j?.data) ? j.data.length : 0 });
 			dataStore.set(j.data.map((d: any) => ({ time: d.time, close: d.close })));
 		} catch (e) {
+			log('fetch chart error', e);
 			dataStore.set([]);
 		}
 	}
 
 	onMount(async () => {
 		mounted = true;
-		console.log('[StockChart] mounted, preparing chart...');
+		log('mounted, preparing chart...');
 		try {
-			console.log('[StockChart] importing Chart.js');
+			log('importing Chart.js');
 			const ChartModule = await import('chart.js/auto');
 			const ChartCtor = ChartModule && (ChartModule.default ?? ChartModule.Chart ?? ChartModule);
 			if (!ChartCtor) {
-				console.error('[StockChart] Chart constructor not found on imported module', ChartModule);
+				log('Chart constructor not found on imported module', ChartModule);
 				return;
 			}
 			// wait for canvas context to be ready (handle timing/rendering delays)
@@ -207,7 +219,7 @@
 
 			const ctx = await waitForCanvasContext(2000);
 			if (!ctx) {
-				console.error('[StockChart] canvas context not available (after retries)');
+				log('canvas context not available (after retries)');
 				return;
 			}
 
@@ -215,6 +227,7 @@
 				// When timestamps look like YYYY-MM-DD, show yymmdd; otherwise show raw
 				fullLabels = arr.map((d) => formatYyMmDd(d.time));
 				fullValues = arr.map((d) => d.close);
+				log('data update', { points: arr.length, viewSize, viewStart, viewEnd });
 
 				if (fullLabels.length === 0) {
 					viewStart = 0;

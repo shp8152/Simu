@@ -20,9 +20,16 @@
 	let symbolList: { symbol: string; price: number | null; changePct: number | null; holdingQty: number }[] = [];
 	let availableSymbols: string[] = [];
 	let chartRef: any = null;
-	let userDay: number | null = null;
-	let autoLoginTriggered = false;
-	let sessionChecked = false;
+let userDay: number | null = null;
+let autoLoginTriggered = false;
+let sessionChecked = false;
+let dataMode: 'mock' | 'live' = 'mock'; // mock(토너먼트 데이터) / live(실시간)
+const requestHeaders = () => {
+	const h: Record<string, string> = {};
+	if (dataMode === 'mock') h['x-mode'] = 'tournament';
+	if (user_id) h['x-user-id'] = user_id;
+	return h;
+};
 
 	// Use relative API root so the SvelteKit server routes are called
 	const API_ROOT = '/api';
@@ -30,9 +37,9 @@
 
 	async function fetchQuote() {
 		try {
-			const res = await fetch(`${API_ROOT}/quote?symbol=${encodeURIComponent(symbol)}`, {
-				headers: { 'x-mode': 'tournament' },
-			});
+			const headers = requestHeaders();
+			const qp = dataMode === 'mock' ? '&mode=tournament' : '';
+			const res = await fetch(`${API_ROOT}/quote?symbol=${encodeURIComponent(symbol)}${qp}&user_id=${encodeURIComponent(user_id)}`, { headers });
 			if (!res.ok) throw new Error('quote error');
 			const j = await res.json();
 			price = j.price;
@@ -43,9 +50,9 @@
 
 	async function fetchQuoteFor(sym: string) {
 		try {
-			const res = await fetch(`${API_ROOT}/quote?symbol=${encodeURIComponent(sym)}`, {
-				headers: { 'x-mode': 'tournament' },
-			});
+			const headers = requestHeaders();
+			const qp = dataMode === 'mock' ? '&mode=tournament' : '';
+			const res = await fetch(`${API_ROOT}/quote?symbol=${encodeURIComponent(sym)}${qp}&user_id=${encodeURIComponent(user_id)}`, { headers });
 			if (!res.ok) throw new Error('quote error');
 			const j = await res.json();
 			return j.price as number | null;
@@ -296,7 +303,7 @@
 			// compute simple day-over-day change using mock: compare last two points if available
 			let changePct: number | null = null;
 			try {
-				const chartRes = await fetch(`${API_ROOT}/chart?symbol=${encodeURIComponent(sym)}&range=3`, {
+				const chartRes = await fetch(`${API_ROOT}/chart?symbol=${encodeURIComponent(sym)}&range=3&mode=tournament`, {
 					headers: { 'x-mode': 'tournament' },
 				});
 				if (chartRes.ok) {
@@ -379,6 +386,24 @@
 
 				<div style="flex:1;">
 					<label>심볼: <input bind:value={symbol} /></label>
+					<div style="margin-top:.25rem;">
+						<label
+							><input
+								type="radio"
+								name="datamode"
+								value="mock"
+								bind:group={dataMode}
+							/> 모의(토너먼트)</label
+						>
+						<label style="margin-left:1rem;"
+							><input
+								type="radio"
+								name="datamode"
+								value="live"
+								bind:group={dataMode}
+							/> 실시간</label
+						>
+					</div>
 					<button on:click={fetchQuote}>가격 조회</button>
 					{#if isTurnMode}
 						<button on:click={nextDay}>다음날</button>
@@ -389,13 +414,15 @@
 					<div>현재가: {price ?? '불러오는 중...'}</div>
 					<!-- 차트 표시: 휠로 줌/스크롤, 드래그로 영역 이동 -->
 					<div style="margin-top:1rem">
-						{#key dayOffset}
-							<StockChart
-								bind:this={chartRef}
-								{symbol}
-								refreshToken={dayOffset}
-							/>
-						{/key}
+					{#key dayOffset}
+						<StockChart
+							bind:this={chartRef}
+							{symbol}
+							refreshToken={dayOffset}
+							mode={dataMode === 'mock' ? 'tournament' : 'live'}
+							userId={user_id}
+						/>
+					{/key}
 						<div style="margin-top:.5rem">
 							<button on:click={() => chartRef?.resetView?.()}>배율 리셋</button>
 						</div>
@@ -408,8 +435,8 @@
 			<label
 				>수량: <input
 					type="number"
-					min="0.0001"
-					step="0.0001"
+					min="1"
+					step="1"
 					bind:value={qty}
 				/></label
 			>

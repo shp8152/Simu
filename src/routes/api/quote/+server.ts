@@ -20,10 +20,11 @@ export const GET: RequestHandler = async ({ url, request }) => {
 	const symbol = (url.searchParams.get('symbol') || '').toUpperCase();
 	if (!symbol) return new Response(JSON.stringify({ error: 'symbol required' }), { status: 400 });
 	try {
+		const userId = request.headers.get('x-user-id') || url.searchParams.get('user_id') || '';
 		const useMock = useMockFlag() || url.searchParams.get('mode') === 'tournament' || request.headers.get('x-mode') === 'tournament';
 		const provider: any = await getProvider(useMock);
 		logServer('REQUEST /api/quote', { symbol });
-		const q: any = await provider.quote(symbol);
+		const q: any = await provider.quote(symbol, { user: userId });
 		const price = q?.regularMarketPrice ?? q?.financialData?.currentPrice ?? q?.price?.regularMarketPrice ?? null;
 		if (price == null) {
 			logServer('ERROR /api/quote price not available', { symbol });

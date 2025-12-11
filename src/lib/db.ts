@@ -20,7 +20,7 @@ type Storage = {
 	users: Record<string, UserData>;
 	logs: TradeLog[];
 	accounts?: Record<string, Account>;
-	state?: { dayOffset: number };
+	state?: { dayOffset: number; seeds?: Record<string, number> };
 };
 
 const FILE = path.resolve(process.cwd(), 'data.json');
@@ -79,7 +79,7 @@ export function advanceDay(delta = 1) {
 	return s.state.dayOffset;
 }
 
-function loadStorage(): Storage {
+export function loadStorage(): Storage {
 	try {
 		const raw = fs.readFileSync(FILE, 'utf-8');
 		const parsed = JSON.parse(raw) as Storage;
@@ -87,10 +87,11 @@ function loadStorage(): Storage {
 		parsed.users ||= {};
 		parsed.logs ||= [];
 		parsed.accounts ||= {};
-		parsed.state ||= { dayOffset: 0 };
+		parsed.state ||= { dayOffset: 0, seeds: {} };
+		parsed.state.seeds ||= {};
 		return parsed;
 	} catch (e) {
-		const init: Storage = { users: {}, logs: [], accounts: {}, state: { dayOffset: 0 } };
+		const init: Storage = { users: {}, logs: [], accounts: {}, state: { dayOffset: 0, seeds: {} } };
 		try {
 			fs.writeFileSync(FILE, JSON.stringify(init, null, 2));
 		} catch (_e) {
@@ -100,7 +101,7 @@ function loadStorage(): Storage {
 	}
 }
 
-function saveStorage(s: Storage) {
+export function saveStorage(s: Storage) {
 	fs.writeFileSync(FILE, JSON.stringify(s, null, 2));
 }
 
@@ -188,6 +189,17 @@ export function getBalance(user_id: string) {
 	const s = loadStorage();
 	const user = s.users[user_id];
 	return { user_id, cash: user?.cash ?? INITIAL_CASH, bankrupt: !!user?.bankrupt, day: user?.day ?? getDayOffset() };
+}
+
+export function getOrCreateSeed(user_id: string) {
+	const s = loadStorage();
+	if (!s.state) s.state = { dayOffset: 0, seeds: {} };
+	if (!s.state.seeds) s.state.seeds = {};
+	if (s.state.seeds[user_id] == null) {
+		s.state.seeds[user_id] = Math.floor(Math.random() * 1_000_000_000);
+		saveStorage(s);
+	}
+	return s.state.seeds[user_id];
 }
 
 export default { loadStorage, saveStorage };

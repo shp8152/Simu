@@ -171,7 +171,7 @@
 		}
 		try {
 			suggestionsLoading = true;
-			const res = await fetch(`${API_ROOT}/symbols?q=${encodeURIComponent(query)}`);
+			const res = await fetch(`${API_ROOT}/symbols?q=${encodeURIComponent(query)}&mode=tournament`);
 			if (!res.ok) throw new Error('symbols error');
 			const j = await res.json();
 			availableSymbols = j.results || [];
