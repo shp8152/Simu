@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { writable } from 'svelte/store';
-	export let symbol: string;
-	export let range: number | string = 'max'; // days or 'max' for full history
-	export let refreshToken: string | number | null = null; // trigger reloads when external state changes
-	export let mode: 'tournament' | 'live' | string | null = null; // pass through to API headers
+  import { writable } from 'svelte/store';
+  export let symbol: string;
+  export let range: number | string = 'max'; // days or 'max' for full history
+  export let refreshToken: string | number | null = null; // trigger reloads when external state changes
+  export let mode: 'tournament' | 'live' | string | null = null; // pass through to API headers
+  export let userId: string | null = null; // optional user for mock seeding
 
 	let canvas: HTMLCanvasElement | null = null;
 	let chart: any = null;
@@ -171,11 +172,16 @@
 	async function load() {
 		if (!symbol) return;
 		try {
-			const qp = typeof range === 'string' ? `range=${encodeURIComponent(range)}` : `range=${Number(range)}`;
-			log('fetch chart start', { symbol, range, qp, mode, refreshToken });
-			const res = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&${qp}`, {
-				headers: mode ? { 'x-mode': mode } : undefined,
-			});
+      const qpBase = typeof range === 'string' ? `range=${encodeURIComponent(range)}` : `range=${Number(range)}`;
+      const uidQP = userId ? `&user_id=${encodeURIComponent(userId)}` : '';
+      const qp = `${qpBase}${uidQP}`;
+      log('fetch chart start', { symbol, range, qp, mode, refreshToken, userId });
+      const headers: Record<string, string> = {};
+      if (mode) headers['x-mode'] = mode;
+      if (userId) headers['x-user-id'] = userId;
+      const res = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&${qp}`, {
+        headers: Object.keys(headers).length ? headers : undefined,
+      });
 			if (!res.ok) {
 				log('fetch chart failed', { status: res.status });
 				dataStore.set([]);

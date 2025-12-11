@@ -21,8 +21,7 @@
 	let availableSymbols: string[] = [];
 	let chartRef: any = null;
 let userDay: number | null = null;
-let autoLoginTriggered = false;
-let sessionChecked = false;
+	let sessionChecked = false;
 let dataMode: 'mock' | 'live' = 'mock'; // mock(토너먼트 데이터) / live(실시간)
 const requestHeaders = () => {
 	const h: Record<string, string> = {};
@@ -259,13 +258,6 @@ const requestHeaders = () => {
 		loadLeaderboard();
 		loadSymbols();
 		quoteTimer = setInterval(fetchQuote, 5000);
-		// Dev convenience: auto-login with demomo/demomo
-		if (dev && !authed && !autoLoginTriggered) {
-			autoLoginTriggered = true;
-			username = 'demomo';
-			password = 'demomo';
-			login();
-		}
 	});
 
 	onDestroy(() => {
