@@ -8,6 +8,7 @@ node_modules
 /.svelte-kit
 /build
 data.json
+.log
 # OS
 .DS_Store
 Thumbs.db
